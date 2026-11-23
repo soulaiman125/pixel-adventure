@@ -1,6 +1,7 @@
-import { dangerHits, hazardFrame, paintDanger } from './danger.js';
+import { hazardFrame, hitWithDanger, paintDanger } from './danger.js';
 import { paintTitanField } from './prototype-titan.js';
 import { LEGEND_BOSSES, LEGEND_TELEGRAPHS } from './legends-bosses.js';
+import { VIEW_HEIGHT } from './level-one.js';
 
 const names = {
   spores: 'Spore mark · Move away',
@@ -193,10 +194,14 @@ export function updateExpansionBoss(scene, boss, fire) {
       return;
     }
     hazardFrame(field, now - boss.since, frame);
-    if (boss.phase === 'warn') frame.phase = 'warning';
-    paintDanger(art, field, frame, now, scene.ui.reduceMotion, scene.ui.dangerGuides);
+    if (boss.phase === 'warn') {
+      frame.phase='warning';
+      frame.warning=Math.min(1,(now-boss.since)/warning);
+    }
+    const compact=scene.game?.canvas.height<=VIEW_HEIGHT;
+    paintDanger(art, field, frame, now, scene.ui.reduceMotion, scene.ui.dangerGuides,compact);
     if(boss.presentation) paintTitanField(art,field,frame,now,scene.ui.reduceMotion);
-    if (dangerHits(scene.player.body, field, frame)) scene.damage();
+    hitWithDanger(scene,field,frame);
   });
   if (boss.phase === 'waiting') return;
   const label = `Phase ${boss.tier + 1}/3`;

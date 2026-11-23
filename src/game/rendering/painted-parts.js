@@ -8,6 +8,7 @@ const parts = {
   legends:['specter','lantern','coral','fish','harpy','featherWing','drone','cyberNinja','shadowKnight','void','robes','alloy'],
   variants:['bramble','iceSlime','fireSlime','assassin','boar','wisp','skyHelm','tide','spear','greatsword','chakram','staff'],
   ui:['health','throw','dash','charged','parry','cyclone','execution','coin','impactWarm','impactCool','death','halo'],
+  wardrobe:['shadowCoat','flameCoat','frostCoat','thunderCoat','rangerCoat','stoneArm','stoneBoot','alloyArm','alloyBoot','dragonScales','battleCloak','lacquerArm'],
 };
 
 const address = new Map(Object.entries(parts).flatMap(([pack,list]) =>
@@ -56,10 +57,14 @@ function tintedPart(textures,name,fill,light) {
     ctx.fillStyle=fill;
     ctx.fillRect(0,0,image.width,image.height);
   }
-  if(light!==biomeLight.verdant){
+  if(!parts.ui.includes(name)){
+    const filter=ctx.createLinearGradient(0,0,image.width*.86,image.height);
+    filter.addColorStop(0,'rgba('+light.join(',')+',.19)');
+    filter.addColorStop(.47,'rgba('+light.join(',')+',.035)');
+    filter.addColorStop(1,'rgba(26,25,52,.14)');
     ctx.globalCompositeOperation='source-atop';
-    ctx.globalAlpha=.065;
-    ctx.fillStyle='rgb('+light.join(',')+')';
+    ctx.globalAlpha=1;
+    ctx.fillStyle=filter;
     ctx.fillRect(0,0,image.width,image.height);
   }
   while(cache.size>=192)cache.delete(cache.keys().next().value);
@@ -93,13 +98,45 @@ export function paintRig(scene,ctx,ox,oy) {
   }
   function bone(part,a,b,w,options={}){
     const dx=b[0]-a[0],dy=b[1]-a[1];
-    layer(part,(a[0]+b[0])/2,(a[1]+b[1])/2,w,Math.hypot(dx,dy)+2,
+    layer(part,(a[0]+b[0])/2,(a[1]+b[1])/2,w,Math.hypot(dx,dy)+w*.39+1,
       {...options,angle:Math.atan2(dy,dx)-Math.PI/2});
+  }
+  // Anchor rotations to the attachment point in the painted cutout.
+  function attach(part,[x,y],w,h,options={}) {
+    const { anchor=[.5,.5], angle=0, flip=false }=options;
+    const dx=(.5-anchor[0])*w*(flip?-1:1),dy=(.5-anchor[1])*h;
+    const sine=Math.sin(angle),cosine=Math.cos(angle);
+    layer(part,x+dx*cosine-dy*sine,y+dx*sine+dy*cosine,w,h,options);
+  }
+  // Cloth, fur and joint lining remain visible between the overlapping plates.
+  function joint([start,...points],width,{tone='#343043',highlight='#625569',alpha=1}={}) {
+    ctx.save();
+    ctx.translate(ox,oy);
+    ctx.globalAlpha*=alpha;
+    ctx.lineJoin='round';
+    ctx.lineCap='round';
+    const [x,y]=start;
+    const shade=ctx.createLinearGradient(x-width*.5,y-width*.5,x+width*.6,y+width*.8);
+    shade.addColorStop(0,highlight);
+    shade.addColorStop(.55,tone);
+    shade.addColorStop(1,'#191824');
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    for(const [px,py] of points)ctx.lineTo(px,py);
+    ctx.strokeStyle=shade;
+    ctx.lineWidth=width;
+    ctx.stroke();
+    ctx.restore();
   }
   function weapon(part,a,b,h,options={}){
     const dx=b[0]-a[0],dy=b[1]-a[1],span=Math.max(5,Math.hypot(dx,dy));
-    const angle=Math.atan2(dy,dx), anchor=options.anchor??.13;
-    layer(part,a[0]+dx*(.5-anchor),a[1]+dy*(.5-anchor),span,h,{...options,angle});
+    const angle=Math.atan2(dy,dx), grip=part==='spear'||part==='staff'?.09:.16;
+    if (part==='staff'||part==='spear') {
+      // Keep the narrow painted shaft legible down to the logical playfield size.
+      joint([a,[a[0]+dx*.83,a[1]+dy*.83]],Math.max(1.45,h*.16),
+        {tone:'#564254',highlight:'#8a6c56',alpha:options.alpha??1});
+    }
+    attach(part,a,span,h,{...options,anchor:[options.anchor??grip,.54],angle});
   }
-  return {layer,bone,weapon};
+  return {layer,bone,attach,joint,weapon};
 }

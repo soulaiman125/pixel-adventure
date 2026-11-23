@@ -290,7 +290,7 @@ const OUTFITS = {
 };
 
 const detailedMotion = /^(idle|run|jump.*|rise|fall|hurt|death|knockback|land|slash[1-3]|airSlash|airFollow|airHeavy|sprint.*|chargeRelease|diveSlash)$/;
-const rateFor = name => detailedMotion.test(name) ? 3 : 2;
+const rateFor = name => detailedMotion.test(name) ? 4 : 2;
 export const paintedShadowClips = Object.fromEntries(Object.entries(shadowClips).map(([name,count])=>{
   const rate=rateFor(name);
   return [name,count===1?1:count*rate-(loopedClips.has(name)?0:rate-1)];

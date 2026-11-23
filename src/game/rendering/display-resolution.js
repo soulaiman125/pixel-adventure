@@ -25,6 +25,7 @@ export function installDisplayResolution(game, mount) {
     density = Math.max(1, Math.min(limit, maximum, Math.ceil(requested)));
     const width = Math.round(scale.width * density);
     const height = Math.round(scale.height * density);
+    canvas.style.imageRendering = density === 1 ? 'auto' : 'pixelated';
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;

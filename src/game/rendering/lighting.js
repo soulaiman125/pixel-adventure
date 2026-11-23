@@ -54,7 +54,14 @@ export function surfaceLight(rig,x,y) {
   const lamp = rig.lamps.find(light => Math.abs(x-light.x)<90);
   const influence = lamp ? Math.max(0, 1 - Math.hypot(lamp.x - x, lamp.y - y) / 115) : 0;
   const local = lamp ? Math.max(-1, Math.min(1, (lamp.x - x) / 39)) : 0;
-  return { direction:rig.key+(local-rig.key)*influence, strength:.52+influence*.42 };
+  let heat = 0;
+  for (const source of rig.heatSources) {
+    const dx = Math.max(source.left-x, 0, x-source.right);
+    const dy = source.y-y;
+    if (dx >= 58 || dy >= 59 || dy < -12) continue;
+    heat = Math.max(heat, source.power * Math.max(0, 1 - Math.hypot(dx, dy) / 60));
+  }
+  return { direction:rig.key+(local-rig.key)*influence, strength:.52+influence*.42, heat };
 }
 
 function finishDenseLighting(frame, field) {
@@ -71,9 +78,9 @@ function finishDenseLighting(frame, field) {
 // can stay small without resampling the character's color or silhouette.
 function writeLightOverlay(data, pixels, i, red, green, blue, ambient) {
   const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-  red = Math.min(255, red);
-  green = Math.min(255, green);
-  blue = Math.min(255, blue);
+  red = Math.max(0, Math.min(255, red));
+  green = Math.max(0, Math.min(255, green));
+  blue = Math.max(0, Math.min(255, blue));
   const alpha = Math.max(ambient,
     (red - r) / Math.max(1, 255 - r), (r - red) / Math.max(1, r),
     (green - g) / Math.max(1, 255 - g), (g - green) / Math.max(1, g),
@@ -107,12 +114,18 @@ export function createNormalLighting(scene,rig) {
   }
 
   function shadeFrame(frame, light, mirrored) {
+    const painted = Boolean(frame.texture?.paintedClips);
+    const lowResolution = scene.game.canvas.height <= scene.scale.height;
+    // The phone's lowest render tier can use the painted material lighting
+    // directly, avoiding a new pixel readback for each animated pose.
+    if (isTouch && painted && lowResolution) return frame;
     const direction = Math.round(light.direction*(mirrored?-4:4))/4;
     const strength = Math.round(light.strength*4)/4;
+    const heat = Math.round(light.heat * 3);
     let entry=maps.get(frame);
     if (!entry) { entry={id:serial++}; maps.set(frame,entry); }
-    const dense = Boolean(frame.texture?.paintedClips) && scene.game.canvas.height > scene.scale.height;
-    const key = entry.id+':'+direction+':'+strength+':'+Number(dense);
+    const dense = painted && !lowResolution;
+    const key = entry.id+':'+direction+':'+strength+':'+Number(dense)+':'+heat;
     if (variants.has(key)) {
       const cached=variants.get(key);
       variants.delete(key);
@@ -133,9 +146,10 @@ export function createNormalLighting(scene,rig) {
         (normals[i + 2] - 128) * .72) / scale);
       const diffuse = .62 + incident * (.54 + strength * .38);
       const rim = Math.max(0, incident - .72) ** 2 * 68;
-      const red = (albedo.data[i]*diffuse+rim)*tone[0];
-      const green = (albedo.data[i+1]*diffuse+rim*.88)*tone[1];
-      const blue = (albedo.data[i+2]*diffuse+rim*.72)*tone[2];
+      const bounce = heat ? heat * (.26 + Math.max(0, (normals[i+1]-124)/152)) : 0;
+      const red = (albedo.data[i]*diffuse+rim)*tone[0] + bounce*25;
+      const green = (albedo.data[i+1]*diffuse+rim*.88)*tone[1] + bounce*9;
+      const blue = (albedo.data[i+2]*diffuse+rim*.72)*tone[2] - bounce*4;
       if (dense) {
         writeLightOverlay(data, albedo.data, i, red, green, blue, 1 - diffuse);
       } else {

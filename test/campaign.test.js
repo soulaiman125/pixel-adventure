@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import { LEVELS, ORIGINAL_LEVELS } from '../src/game/levels.js';
 import { createProgress } from '../src/game/progress.js';
 import { attackReaches } from '../src/game/combat.js';
-import { dangerHits, hazardFrame, hazardPhase } from '../src/game/danger.js';
+import { dangerHits, hazardFrame, hazardPhase, hitWithDanger } from '../src/game/danger.js';
 import { bossTier, phaseHealthFloor, resetExpansionBoss, updateExpansionBoss } from '../src/game/expansion-bosses.js';
 import { guardBlocks, updateExpansionEnemy } from '../src/game/expansion-enemies.js';
-import { addObstacles } from '../src/game/obstacles.js';
+import { addObstacles, fallingTrapFrame } from '../src/game/obstacles.js';
+import { surfaceLight } from '../src/game/rendering/lighting.js';
+import { woodenFloorTrap } from '../src/game/rendering/hazard-physical.js';
 import { monsters, monsterPhase, segmentIntersectsBox } from '../src/game/monster-ai.js';
 
 test('the 60-stage campaign preserves its first 30 stages and all eight boss positions', () => {
@@ -36,6 +38,22 @@ test('swept projectile segments hit solid ledges between frames', () => {
   assert(segmentIntersectsBox(22, 0, 22, 20, 21, 7, 23, 14));
   assert(!segmentIntersectsBox(0, 5, 50, 5, 21, 7, 23, 14));
   assert(!segmentIntersectsBox(18, 10, 20, 10, 21, 7, 23, 14));
+});
+
+test('the timber-covered floor trap uses the original piston cycle and contact area', () => {
+  const trap=LEVELS[23].hazards.find(hazard=>hazard.kind==='piston');
+  assert(woodenFloorTrap(trap));
+  const body={left:trap.x-4,right:trap.x+4,top:170,bottom:183};
+  const idle=hazardFrame(trap,2400-trap.offset);
+  const warning=hazardFrame(trap,610-trap.offset);
+  const live=hazardFrame(trap,1150-trap.offset);
+  assert.equal(idle.phase,'idle');
+  assert.equal(warning.phase,'warning');
+  assert(idle.y-idle.height/2>=184 && warning.y-warning.height/2>=184);
+  assert.equal(live.phase,'active');
+  assert(live.y-live.height/2<170);
+  assert(!dangerHits(body,trap,idle) && !dangerHits(body,trap,warning));
+  assert(dangerHits(body,trap,live));
 });
 
 test('an attack hits only at close range and in the direction of travel', () => {
@@ -197,6 +215,39 @@ test('laser geometry matches active strokes, and grid lanes leave intervening sa
   assert(!dangerHits(bodyAt(57, 50), grid, hazardFrame(grid, 0)));
 });
 
+test('falling traps accelerate while collision timing and recovery stay on the authored cycle', () => {
+  const at=time=>fallingTrapFrame(0,184,time);
+  assert.equal(at(619).phase,'warning');
+  assert.equal(at(620).phase,'flight');
+  const early=at(840).y-at(620).y;
+  assert(at(1060).y-at(840).y>early*2);
+  assert.equal(at(1280).phase,'impact');
+  assert.equal(at(1700).phase,'idle');
+  assert.deepEqual(at(3401),at(701));
+});
+
+test('a live beam puts the impact flash on its lane and respects invulnerability', () => {
+  const grid={kind:'laserGrid',x:50,y:50,width:32,height:44,spacing:14,warning:500,offset:0};
+  const bursts=[];
+  const scene={player:{body:{left:63,right:66,top:48,bottom:54}}, elapsed:650, invulnerableUntil:0,
+    feedback:{emitHazard:(...event)=>bursts.push(event)},
+    damage(){this.invulnerableUntil=this.elapsed+900;}};
+  hitWithDanger(scene,grid,hazardFrame(grid,499));
+  hitWithDanger(scene,grid,hazardFrame(grid,650));
+  hitWithDanger(scene,grid,hazardFrame(grid,650));
+  assert.deepEqual(bursts,[['laserHit',64,51]]);
+});
+
+test('lava warmth falls off outside the pool and follows the rise state', () => {
+  const region={left:110,right:240,y:203,power:1};
+  const rig={key:-.58,lamps:[],heatSources:[region]};
+  const close=surfaceLight(rig,115,173).heat;
+  assert(close>.4 && surfaceLight(rig,60,173).heat<close);
+  assert.equal(surfaceLight(rig,400,173).heat,0);
+  region.power=.25;
+  assert.equal(surfaceLight(rig,115,173).heat,close/4);
+});
+
 test('classic traps damage at the visible hazard and leave a distant player safe', () => {
   const art = new Proxy({}, { get: () => () => art });
   const x = 100;
@@ -211,7 +262,8 @@ test('classic traps damage at the visible hazard and leave a distant player safe
   for (const [kind, y, contactY, time, range] of cases) {
     let hits = 0;
     const scene = {
-      add: { graphics: () => art },
+      add: { graphics: () => art, image: () => art },
+      cameras: { main: { scrollX:0, width:400 } },
       ui: { reduceMotion: true, playSound() {} },
       player: { x, body: { left: x - 1, right: x + 1, top: contactY - 1, bottom: contactY + 1 } },
       damage() { hits++; },

@@ -22,7 +22,7 @@ test('portrait and play animations add drawn poses while existing motion landmar
   for(const clip of ['idle','run','jumpStart','rise','fall','slash1','slash3','knockback','death']){
     assert(paintedShadowClips[clip]>detailedShadowClips[clip]);
     assert.deepEqual(paintedShadowPose(clip,0),shadowFrames[clip][0]);
-    assert.deepEqual(paintedShadowPose(clip,3),shadowFrames[clip][1]);
+    assert.deepEqual(paintedShadowPose(clip,4),shadowFrames[clip][1]);
     assert.notDeepEqual(paintedShadowPose(clip,1),shadowFrames[clip][0]);
   }
   for(const [id,count] of Object.entries(shadowClips))assert(paintedShadowClips[id]>=count);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { browserScene,openStage } from './sprite-art-fixture.mjs';
 import { LEVELS } from '../src/game/levels.js';
+import { paintedShadowClips } from '../src/game/shadow-art.js';
 
 const base=process.env.PIXEL_TEST_URL||'http://127.0.0.1:4193/';
 const browser=await chromium.launch({channel:'msedge'});
@@ -41,7 +42,7 @@ try {
     for(const item of result.team){enemies.add(item.type);sampled.add(item.key);}
     if(result.boss)bosses.add(result.boss.type);
     biomes.add(result.theme);
-    assert.equal(result.hero.counts.run,24);
+    assert.equal(result.hero.counts.run,paintedShadowClips.run);
     assert.deepEqual(page.artErrors,[]);
     if(stage%5===0)console.log('Checked through stage '+stage);
     await page.locator('#pause-button').click();

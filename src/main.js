@@ -531,7 +531,7 @@ function startRun(index, afterFailure = false) {
   shell.dataset.legend=runHero.id;
   byId('pause-village-nav').hidden = runMode !== 'village';
   shell.dataset.mode = runMode;
-  shell.dataset.theme = level.theme;
+  shell.dataset.theme = level.realm ?? level.theme;
   byId('hud-level-number').textContent = runMode === 'survival' ? '∞' : runMode==='village'?'村':pad(index + 1);
   byId('hud-level-name').textContent = level.name;
   byId('hud-hero').textContent = runHero.name;

@@ -28,6 +28,8 @@ import { createCacheArt } from './rendering/cache-art.js';
 import { pruneVisualTextures } from './rendering/texture-budget.js';
 import { addBiomeProps, paintedSurface } from './rendering/world-materials.js';
 import { createLightRig, lightProp } from './rendering/light-rig.js';
+import { addLavaRefraction } from './rendering/hazard-liquid.js';
+import { addCrumbleArt, addCurrentArt, addVanishingArt } from './rendering/hazard-physical.js';
 import { SWAMP_STAGE } from './swamp/options.js';
 import { addSwampRuins, createSwampBackdrop } from './swamp/scenery.js';
 import { addSwampLamps, addSwampPost } from './swamp/post.js';
@@ -115,6 +117,7 @@ export class PlatformerScene extends Phaser.Scene {
     this.hall = this.titanPrototype ? createTitanHall(this) : null;
     this.feedback = createFeedback(this);
     this.obstacleUpdates = addObstacles(this, this.level.hazards);
+    addLavaRefraction(this);
     addCombat(this);
     this.createAmbient();
     if (this.swamp && (this.swamp.options.normals || this.swamp.options.shadows || this.swamp.options.post)) addSwampLamps(this);
@@ -203,25 +206,15 @@ export class PlatformerScene extends Phaser.Scene {
         this.checkpointFlags.set(start,lightProp(this,flag.setDepth(1),false));
       }
     }
-    for (const [left, right, force] of this.windZones) {
-      const arrows = this.add.graphics().setDepth(-1).fillStyle(0x99d9df, .72);
-      for (let x = left + 4; x < right; x += 11) {
-        arrows.fillTriangle(x - 3, 142, x + 4 * Math.sign(force), 145, x - 3, 148);
-      }
-    }
-    for(const [left,right,flow,surface] of this.level.water??[]){
-      const tide=this.add.graphics().setDepth(-.35);
-      tide.fillStyle(0x63c8df,.17).fillRect(left,surface,right-left,184-surface)
-        .fillStyle(0xa8edfa,.55).fillRect(left,surface,right-left,1);
-      for(let x=left+12;x<right-8;x+=23){
-        const b=Math.sign(flow)*5,y=surface+Math.round((184-surface)*.57);
-        tide.fillStyle(0x70bcd9,.56).fillTriangle(x-3,y-3,x+b,y,x-3,y+3);
-        tide.fillStyle(0xd3fffa,.45).fillRect(x+4,y-6,2,2);
-      }
-    }
+    this.paintCurrents=addCurrentArt(this,this.windZones,this.level.water??[]);
     for (const [x, y, width, kind, a, b, period] of this.level.platforms) {
       const objects = this.addSurface(this.platforms, x, y, width, 12, 'platform', kind);
-      if (kind) this.specialPlatforms.push({ ...objects, x, y, kind, a, b, period });
+      if (kind) {
+        const ledge={ ...objects,x,y,kind,a,b,period };
+        if(kind==='crumble') ledge.paintBreakup=addCrumbleArt(this,ledge,width);
+        if(kind==='vanish') ledge.paintVanish=addVanishingArt(this,ledge,width);
+        this.specialPlatforms.push(ledge);
+      }
     }
     for (const [x, y, width, height] of this.level.solidWalls ?? []) {
       this.addSurface(this.solidWalls, x, y, width, height, 'platform');
@@ -634,6 +627,7 @@ export class PlatformerScene extends Phaser.Scene {
     this.updateAmbient();
     this.fieldProps?.update(this.ui.reduceMotion?0:this.elapsed);
     updatePlatforms(this);
+    this.paintCurrents?.(this.elapsed);
     this.obstacleUpdates.forEach((update) => update(this.elapsed));
     updateCombat(this, delta);
     if (this.bossFinisher || this.failed) return;

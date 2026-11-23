@@ -3,8 +3,9 @@ import { makeCanvas } from './lighting.js';
 import { paintedSpriteTier } from './painted-parts.js';
 import { rememberVisualTexture } from './texture-budget.js';
 const caches = new WeakMap();
+export const PAINTED_SUBFRAMES = 4;
 
-export function expandedClips(counts,loops,subframes=3){
+export function expandedClips(counts,loops,subframes=PAINTED_SUBFRAMES){
   return Object.fromEntries(Object.entries(counts).map(([clip,count])=>
     [clip,count===1?1:count*subframes-(loops.has(clip)?0:subframes-1)]));
 }

@@ -1,6 +1,14 @@
 # Painted sprite redraw
 
-Working baseline `d9e725f`. The former production sprites were drawn into Phaser Canvas atlases by `shadow-art.js`, `campaign-art.js`, `prototype-sprites.js`, `ultimate-enemies.js`, `campaign-boss-art.js`, `prototype-titan.js`, and `legends-bosses.js`. Legacy comparison-mode actor drawings live in `hero-art.js` and `art.js`. The production renderer now composes painted raster layers from the six WebP packs in `public/sprites/painted`. Each pack contains twelve trimmed parts. `src/game/rendering/painted-parts.json` records the source rectangles.
+## Current visual pass
+
+The Canvas atlases assemble painted clothing, armor, and equipment around shared joint positions. Neck, wing, weapon, and scarf pivots now follow the attachment points in the raster cutouts. This keeps armor and limbs aligned throughout the motion, including the alternate staff and airborne attacks. The initial composition audit and the final representative audit are available through `test/sprite-composition-browser.mjs`.
+
+The twelve original parts in `wardrobe.webp` include five hero torsos, stone and machine limbs, dragon scales, a battle cloak, and a lacquered gauntlet. ImageGen produced the transparent source atlas. Both the 1024 × 768 desktop export and the 768 × 576 phone export share the crop manifest. All assembled character frames retain their existing logical dimensions and Phaser anchors. Extra in-between frames fill the existing animation time windows.
+
+The stage lighting grades actors by biome, and the combat HUD and effects share their material palette. The Poison Labyrinth's upward piston now appears as a concealed timber floor trap with splinters and rising spikes. The same collision and phase functions still drive the trap.
+
+Working baseline `d9e725f`. The former production sprites were drawn into Phaser Canvas atlases by `shadow-art.js`, `campaign-art.js`, `prototype-sprites.js`, `ultimate-enemies.js`, `campaign-boss-art.js`, `prototype-titan.js`, and `legends-bosses.js`. Legacy comparison-mode actor drawings live in `hero-art.js` and `art.js`. The first painted build composed raster layers from six WebP packs in `public/sprites/painted`. Each pack contains twelve trimmed parts. `src/game/rendering/painted-parts.json` records the source rectangles.
 
 All five heroes use the new articulated raster rig. The outfits use colored material variants and the alternate weapons carry distinct raster silhouettes. The 31 campaign enemy types, Brambleback presentation, and three arena opponents have their own raster recipes. Each of the eight boss designs uses painted anatomy and armor. Biome tint is applied during compositions and the scene light rig continues to derive its normal maps from the completed raster frames. The HUD badges and several effects also use the painted packs. Enemy movement, health, attack windows, and level data continue to come from the existing controllers.
 

@@ -13,6 +13,10 @@ const browser = await chromium.launch({
   ],
 });
 const results = [];
+const predictionSources = new Set([
+  'danger', 'monster-ai', 'level-one', 'rendering/hazard-liquid', 'rendering/hazard-beams',
+  'rendering/hazard-physical', 'rendering/lighting', 'rendering/projected-shadows',
+].map(name => '/src/game/' + name + '.js'));
 const sequential = process.env.PIXEL_SEQUENCE !== "0";
 const mode = process.env.PIXEL_MODE;
 const runId = process.env.PIXEL_RUN_ID ?? (sequential ? "sequential" : only[0]);
@@ -122,7 +126,7 @@ try {
   // Read-only scene inspection and pure hazard prediction. Player input is the
   // only way this runner changes gameplay state.
   await page.route(
-    (url) => /^\/src\/game\/(danger|monster-ai)\.js$/.test(url.pathname),
+    (url) => predictionSources.has(url.pathname),
     async (route) => {
       await route.fulfill({
         contentType: "application/javascript",

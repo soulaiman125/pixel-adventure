@@ -42,34 +42,41 @@ const TAU=Math.PI*2;
 const deadClips=new Set(['death','fall','defeat']);
 const attackClips=new Set(['strike','lunge']);
 const prepareClips=new Set(['prepare','windup','wind']);
+const mechanical=new Set(['alloy','titanPlate']);
+const organicArmor=new Set(['stone','chitin']);
 
 export function paintEnemy(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
   const [head,body,gear,family,tint]=paintedEnemies[id];
-  const {layer,bone,weapon}=paintRig(scene,ctx,ox,oy);
-  const t=frame/Math.max(1,count-1), beat=t*TAU;
+  const {layer,bone,attach,joint,weapon}=paintRig(scene,ctx,ox,oy);
+  const lining=organicArmor.has(body)
+    ? {tone:'#35332b',highlight:'#615747'}
+    : {tone:'#2d2839',highlight:'#504656'};
+  const looping=clip==='patrol'||clip==='idle';
+  const t=frame/Math.max(1,count-Number(!looping)), beat=t*TAU;
   const death=deadClips.has(clip), strike=attackClips.has(clip), prepare=prepareClips.has(clip);
   const hit=clip==='hurt'||clip==='hit'||clip==='evade';
   const busy=clip==='patrol'||clip==='run', airborne=clip==='air';
   const attack=strike?Math.sin(Math.PI*t):0;
-  const lift=airborne?Math.sin(Math.PI*t)*h*.14:0;
+  const lift=airborne?Math.sin(Math.PI*t)*h*.065:0;
   const recoil=hit?-Math.sin(Math.PI*t)*w*.12:0;
   const shrink=death?Math.max(.25,1-t*.76):1;
-  const x=w*.5+attack*w*.09+recoil, floor=h-2-lift;
+  const x=w*.5+attack*w*.063+recoil, floor=h-2-lift;
   const sit=prepare?h*.055*t:0;
   const bob=busy?Math.abs(Math.sin(beat))*h*.046:Math.sin(beat)*h*.024;
-  const roll=death?t*.84:recoil*.08;
+  const roll=death?t*.84:recoil*.08+(looping?Math.sin(beat)*.038:0);
 
   if(family==='beetle'){
     const crawl=busy?Math.sin(beat):0;
-    const back=floor-h*.27*shrink+bob+sit;
+    const back=floor-h*.23*shrink+bob+sit;
     for(let i=0;i<3;i++){
       const stride=busy?Math.sin(beat+i*2.1):0;
-      const sx=x+(i-1)*w*.19;
-      bone('boot',[sx,back],[sx+stride*w*.09,floor-Math.max(0,stride)*h*.08],w*.13,
+      const root=[x+(i-1)*w*.17,back], foot=[root[0]+stride*w*.09,floor-Math.max(0,stride)*h*.08];
+      joint([[x,back-h*.10],root,foot],w*.09,lining);
+      bone('boot',root,foot,w*.13,
         {tint,crop:[.52,1],alpha:i===0?.77:.95});
     }
     layer(head,x,floor-h*.38*shrink+bob+sit,w*(.83+attack*.13),h*.72*shrink,
-      {angle:roll+crawl*.033,tint,crop:[0,.91]});
+      {angle:roll+crawl*.033,tint});
     return;
   }
   if(family==='gel'||family==='float'){
@@ -84,29 +91,46 @@ export function paintEnemy(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
   if(family==='wing'){
     const sweep=Math.sin(beat)*.58+(strike?attack*.42:0);
     const y=floor-h*.38+sit+(death?h*.18*t:0)-bob;
-    layer(gear,x+w*.13,y+h*.015,w*.56,h*.74*shrink,{angle:.24+sweep,flip:true,tint,alpha:.73});
-    layer(body,x-w*.02,y+h*.13,w*.32,h*.53*shrink,{angle:roll,tint});
-    layer(gear,x-w*.23,y+h*.03,w*.53,h*.81*shrink,{angle:-.22-sweep,tint});
-    layer(head,x+w*.11,y-h*.07,w*.40,h*.48*shrink,{angle:roll*.85+attack*.17,tint});
+    const back=[x+w*.035,y+h*.025],front=[x-w*.075,y+h*.060];
+    const chest=[x,y+h*.11],neck=[x+w*.11,y+h*.025];
+    joint([back,chest,front],w*.16*shrink,lining);
+    joint([chest,neck],w*.20*shrink,lining);
+    attach(gear,back,w*.43,h*.67*shrink,{anchor:[.93,.46],angle:.27+sweep,flip:true,tint,alpha:.78});
+    layer(body,chest[0],chest[1],w*.33,h*.53*shrink,{angle:roll,tint});
+    attach(gear,front,w*.43,h*.70*shrink,{anchor:[.93,.46],angle:-.23-sweep,tint});
+    attach(head,neck,w*.39,h*.46*shrink,{anchor:[.52,.73],angle:roll*.69+attack*.17,tint});
     return;
   }
   const heavy=family==='heavy';
+  const sleeve=mechanical.has(body)?'alloyArm':organicArmor.has(body)?'stoneArm':'sleeve';
+  const boot=mechanical.has(body)?'alloyBoot':organicArmor.has(body)?'stoneBoot':'boot';
+  if(body==='robes'){
+    const root=[x+w*.05,floor-h*.58*shrink+bob];
+    attach('battleCloak',root,w*.45,h*.61*shrink,
+      {anchor:[.55,.19],angle:.29+Math.sin(beat)*.09,tint,alpha:.83});
+  }
   const hip=[x-w*.03,floor-h*.29*shrink+sit*.6];
-  const shoulder=[x+w*.032+attack*w*.065,floor-h*.62*shrink+sit+bob];
+  const shoulder=[x+w*.032+attack*w*.065,floor-h*.585*shrink+sit+bob];
   const foot=busy?Math.sin(beat)*w*.12:attack*w*.12;
   for(const side of [-1,1]){
     const toe=[x+side*(w*.12+foot),floor-(busy?Math.max(0,side*Math.sin(beat))*h*.12:0)];
-    bone('boot',[hip[0]+w*.1*side,hip[1]-1],toe,w*(heavy?.27:.22),
+    const leg=[hip[0]+w*.088*side,hip[1]-1];
+    joint([hip,leg,toe],w*(heavy?.15:.12),lining);
+    bone(boot,leg,toe,w*(heavy?.26:.21),
       {alpha:side<0?.75:1,tint});
   }
+  const neck=[shoulder[0]+w*.035,shoulder[1]-.8];
+  joint([hip,shoulder,neck],w*(heavy?.32:.25),lining);
   bone(body,shoulder,hip,w*(heavy?.61:.49),{tint});
   const elbow=[x+w*.23+attack*w*.1,shoulder[1]+h*.16];
-  bone('sleeve',[shoulder[0]+w*.13,shoulder[1]+h*.03],elbow,w*(heavy?.24:.18),{tint});
-  layer(head,shoulder[0]+w*.036,shoulder[1]-h*.12*shrink,w*(heavy?.44:.40),h*.41*shrink,{angle:roll+attack*.19,tint});
+  const arm=[shoulder[0]+w*.12,shoulder[1]+h*.03];
+  joint([shoulder,arm,elbow],w*(heavy?.14:.11),lining);
+  bone(sleeve,arm,elbow,w*(heavy?.24:.18),{tint});
+  attach(head,neck,w*(heavy?.42:.36),h*.38*shrink,{anchor:[.55,.77],angle:roll+attack*.19,tint});
   if(gear==='shield'||gear==='bow'||gear==='crossbow'){
     const shield=gear==='shield';
-    const y=elbow[1]+h*(shield?.02:-.03);
-    layer(gear,elbow[0]+w*(shield?.04:.05),y,w*(shield?.38:gear==='bow'?.28:.48),
-      h*(shield?.5:gear==='bow'?.61:.36)*shrink,{angle:shield?-.15+attack*.2:-attack*.24,tint:shield?tint:null});
+    const anchor=shield?[.48,.49]:gear==='bow'?[.82,.52]:[.27,.65];
+    attach(gear,elbow,w*(shield?.38:gear==='bow'?.28:.48),h*(shield?.5:gear==='bow'?.61:.36)*shrink,
+      {anchor,angle:shield?-.15+attack*.2:-attack*.24,tint:shield?tint:null});
   } else if(gear)weapon(gear,elbow,[elbow[0]+w*(.28+attack*.09),elbow[1]-h*(.35-attack*.38)],h*.16);
 }

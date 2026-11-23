@@ -1,6 +1,6 @@
 import { terrainBlocks } from './monster-ai.js';
 import { REALMS } from './legends-worlds.js';
-import { expandedClips, paintedAtlas } from './rendering/painted-atlas.js';
+import { expandedClips, paintedAtlas, PAINTED_SUBFRAMES } from './rendering/painted-atlas.js';
 import { actorBiome } from './rendering/actor-art.js';
 import { paintEnemy } from './rendering/painted-enemy.js';
 
@@ -135,10 +135,11 @@ export function ultimateEnemyFrame(enemy,time,reduced) {
   const phase = hit ? 'hit' : state.phase !== 'patrol' ? state.phase :
     !flyingUltimate(enemy.getData('type')) && Math.abs(y)>50 ? 'air' : Math.abs(x)<5 ? 'idle' : 'patrol';
   const frames = clips[phase];
-  if (reduced) return phase + (phase === 'strike' ? 3 : 0);
-  if (looping.has(phase) || phase==='air') return phase + Math.floor(time / (118/3)) % frames;
+  if (reduced) return phase + (phase === 'strike' ? PAINTED_SUBFRAMES : 0);
+  if (looping.has(phase) || phase==='air') return phase + Math.floor(time / (118/PAINTED_SUBFRAMES)) % frames;
   const age = time - (phase === 'hit' ? enemy.getData('shadowHitUntil') - 240 : state.started ?? time);
-  const frame = Math.max(0,Math.min(frames-1,Math.floor(age/(phase==='windup'?60:55/3))));
+  const interval=(phase==='windup'?180:55)/PAINTED_SUBFRAMES;
+  const frame = Math.max(0,Math.min(frames-1,Math.floor(age/interval)));
   return phase + frame;
 }
 

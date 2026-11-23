@@ -10,7 +10,7 @@ export function createLightRig(scene) {
   const key = eastLight.has(biome) ? .55 : -.58;
   const lamps = swamp?.lamps ?? scene.level.ground.map(([left,right])=>
     ({x:left+Math.min(105,(right-left)*.48),y:GROUND_Y-33}));
-  const rig = { key, lamps, color:biomeLight[biome] ?? biomeLight.verdant };
+  const rig = { key, lamps, heatSources:[], color:biomeLight[biome] ?? biomeLight.verdant };
   if (options?.normals!==false) rig.light=createNormalLighting(scene,rig);
   if (options?.shadows!==false) rig.cast=createProjectedShadows(scene,rig);
   if (swamp) Object.assign(swamp,{light:rig.light,cast:rig.cast});

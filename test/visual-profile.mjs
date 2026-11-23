@@ -8,6 +8,7 @@ const output = resolve(process.env.PIXEL_VISUAL_REPORT || 'artifacts/visual-prof
 const label = process.env.PIXEL_VISUAL_PASS || 'candidate';
 const cases = [
   { name:'verdant', stage:1, viewport:{ width:1366, height:768 } },
+  { name:'verdant-throttled', stage:1, viewport:{ width:1366, height:768 }, throttle:4, extra:true },
   { name:'swamp-mobile', stage:23, viewport:{ width:844, height:390 }, mobile:true, throttle:4 },
   { name:'survival', viewport:{ width:1366, height:768 } },
   { name:'final-boss', stage:60, viewport:{ width:1366, height:768 } },

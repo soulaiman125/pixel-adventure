@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { chromium, devices, webkit } from 'playwright-core';
 
 const url = process.env.PIXEL_TEST_URL ?? 'http://127.0.0.1:4197/';
 const cases = [[375,667], [390,844], [412,915], [667,375], [844,390], [915,412]];
+const evidence = process.env.PIXEL_MOBILE_REPORT;
+if (evidence) await mkdir(evidence, {recursive:true});
 
 async function enter(page) {
   await page.goto(url);
@@ -68,7 +72,11 @@ for (const [engine, kind, profile] of [
       });
       await enter(page);
       await verify(page, engine + ' ' + width + '×' + height);
-      assert.equal(tier.size, 6, engine + ' must select six mobile art packs');
+      assert.equal(tier.size, 7, engine + ' must select the seven mobile art packs');
+      if(evidence && engine==='Chrome' && width===390)
+        await page.screenshot({path:resolve(evidence,'chrome-390x844.png'),scale:'css'});
+      if(evidence && engine==='WebKit' && width===844)
+        await page.screenshot({path:resolve(evidence,'webkit-844x390.png'),scale:'css'});
       if (width === 390) {
         await page.locator('[data-action="throw"]').tap();
         await page.locator('[data-clock="throw"].cooling').waitFor();

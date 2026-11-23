@@ -11,7 +11,7 @@ export function showPortrait(canvas, textures, hero, cosmetic, { active = () => 
   let last = -1;
   function draw(time) {
     if (!active()) return;
-    const index = animated && motion() ? Math.floor(Math.max(0, time - start) / 62) % paintedShadowClips.idle : 0;
+    const index = animated && motion() ? Math.floor(Math.max(0, time - start) / 46.5) % paintedShadowClips.idle : 0;
     if (index !== last) {
       last = index;
       const frame = texture.get('idle' + index);
