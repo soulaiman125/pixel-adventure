@@ -14,7 +14,7 @@ const outfitTones={
 const coatTones={shadow:null,flame:'#b3502b',frost:'#6d9eb7',thunder:'#51429b',ranger:'#30624c'};
 
 export function drawPaintedHero(scene,ctx,ox,oy,pose,clip,frame,hero,costume) {
-  const {bone,attach,joint,weapon}=paintRig(scene,ctx,ox+24,oy+5);
+  const {bone,bonePoint,limb,attach,joint,weapon}=paintRig(scene,ctx,ox+24,oy+5);
   const {head:[x,y],chest:[cx,cy],hips:[hx,hy],rear,hand,backLeg,leadLeg,blade}=pose;
   const id=hero?.id??'shadow';
   const [hood,standard,alternate,torso]=equipment[id];
@@ -29,36 +29,37 @@ export function drawPaintedHero(scene,ctx,ox,oy,pose,clip,frame,hero,costume) {
   const flutter=Math.sin(frame*.63)*3+Math.sin(frame*.22)*2;
   const neck=[x-2,y+7], shoulder=[cx,cy+2], pelvis=[hx,hy-1];
   const cloth={tone:'#303041',highlight:'#565468'};
+  const torsoTop=[cx,cy], torsoBottom=[hx,hy+1];
+  const torsoWidth=id==='flame'?25:id==='ranger'?20:23;
+  // The right-facing art shows the character's right shoulder on the viewer's left.
+  const rightShoulder=bonePoint(torsoTop,torsoBottom,torsoWidth,[.20,.27]);
+  const leftShoulder=bonePoint(torsoTop,torsoBottom,torsoWidth,[.83,.26]);
   attach('scarf',neck,gust,10+Math.abs(flutter)*.32,{anchor:[.9,.24],angle:-flutter/21+(fall?.43:0),tint:scarf});
   if(!blade?.length && !fall && id!=='ranger' && armament!=='chakram')
     weapon(armament,[cx-5,cy+4],[hx-9,hy+13],7,{alpha:.76});
 
-  function leg(track,far) {
+  function leg(track,right) {
     const [kx,ky,ax,ay]=track;
-    const hip=[hx+(far?-3.5:3.5),hy-2];
-    const knee=[kx,ky],ankle=[ax,ay+1.8];
-    const width=far?8.2:9.8, alpha=far?.83:1;
-    joint([pelvis,hip,knee,ankle],width*.62,{...cloth,alpha});
-    bone(boot,hip,knee,width,{crop:[0,.54],alpha,tint:coat});
-    bone(boot,knee,ankle,width,{crop:[.46,1],alpha,tint:coat});
+    const hip=[hx+(right?-3:3),hy-4.5];
+    const knee=[kx,ky],sole=[ax,ay+3.5];
+    const width=right?10.6:9.4, alpha=right?1:.92;
+    joint([pelvis,hip],width*.58,{...cloth,alpha});
+    limb(boot,[hip,knee,sole],width,{jointRow:boot==='alloyBoot'?.33:.52,pivot:.39,flat:ay>=69,alpha,tint:coat});
   }
-  function arm(palm,far) {
-    const socket=[cx+(far?-5:5),cy+2.4];
-    const elbow=[(socket[0]+palm[0])*.5-(far?2.8:1.4),(socket[1]+palm[1])*.5+2];
-    const alpha=far?.81:1;
-    joint([shoulder,socket,elbow,palm],far?4.7:5.3,{...cloth,alpha});
-    bone(sleeve,socket,elbow,far?8:9.4,{crop:[0,.55],tint:coat,alpha});
-    bone(sleeve,elbow,palm,far?6.6:7.5,{crop:[.43,1],tint:coat,alpha});
+  function arm(palm,socket,right) {
+    const elbow=[(socket[0]+palm[0])*.5+(right?-2.4:2.1),(socket[1]+palm[1])*.5+1];
+    const alpha=right?1:.92;
+    limb(sleeve,[socket,elbow,palm],right?9.9:8.9,{jointRow:.51,tint:coat,alpha,flip:!right});
   }
 
-  arm(rear,true);
-  leg(backLeg,true);
-  leg(leadLeg,false);
+  arm(rear,leftShoulder,false);
+  leg(backLeg,false);
+  leg(leadLeg,true);
   joint([[hx,hy],shoulder,neck],id==='flame'?13:11,cloth);
-  bone(torso,[cx,cy],[hx,hy+1],id==='flame'?25:id==='ranger'?20:23,{tint:outfitTones[costume]});
+  bone(torso,torsoTop,torsoBottom,torsoWidth,{tint:outfitTones[costume]});
   attach(hood,neck,id==='flame'?26:21,id==='ranger'?21:23,
     {anchor:[.54,.81],angle:fall?lean*.62:lean*.45,tint:scarf});
-  arm(hand,false);
+  arm(hand,rightShoulder,true);
   if(blade?.length){
     if(armament==='bow'||armament==='chakram'){
       attach(armament,hand,armament==='bow'?13:21,armament==='bow'?32:21,{

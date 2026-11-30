@@ -101,6 +101,34 @@ export function paintRig(scene,ctx,ox,oy) {
     layer(part,(a[0]+b[0])/2,(a[1]+b[1])/2,w,Math.hypot(dx,dy)+w*.39+1,
       {...options,angle:Math.atan2(dy,dx)-Math.PI/2});
   }
+  function bonePoint(a,b,w,[u,v]) {
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.max(1,Math.hypot(dx,dy));
+    const along=(v-.5)*(length+w*.39+1)/length;
+    const across=(u-.5)*w/length;
+    return [(a[0]+b[0])/2+along*dx+across*dy,(a[1]+b[1])/2+along*dy-across*dx];
+  }
+  // Both spans share the same texture row and cross-section at the joint.
+  function limb(part,[root,bend,tip],width,{jointRow=.53,pivot=.47,flat=false,flip=false,tint,alpha=1}={}) {
+    const image=tintedPart(scene.textures,part,tint,light);
+    const dx=tip[0]-root[0],dy=tip[1]-root[1],length=Math.hypot(dx,dy);
+    if (length<1) {
+      bone(part,root,tip,width,{flip,tint,alpha});
+      return;
+    }
+    const acrossX=flat?width:dy*width/length,acrossY=flat?0:-dx*width/length;
+    const sign=flip?-1:1;
+    const seam=Math.round(image.height*jointRow);
+    function span(a,b,row,rows) {
+      ctx.save();
+      ctx.globalAlpha*=alpha;
+      ctx.transform(sign*acrossX/image.width,sign*acrossY/image.width,(b[0]-a[0])/rows,(b[1]-a[1])/rows,
+        ox+a[0]-sign*acrossX*pivot,oy+a[1]-sign*acrossY*pivot);
+      ctx.drawImage(image,0,row,image.width,rows,0,0,image.width,rows);
+      ctx.restore();
+    }
+    span(root,bend,0,seam);
+    span(bend,tip,seam,image.height-seam);
+  }
   // Anchor rotations to the attachment point in the painted cutout.
   function attach(part,[x,y],w,h,options={}) {
     const { anchor=[.5,.5], angle=0, flip=false }=options;
@@ -138,5 +166,5 @@ export function paintRig(scene,ctx,ox,oy) {
     }
     attach(part,a,span,h,{...options,anchor:[options.anchor??grip,.54],angle});
   }
-  return {layer,bone,attach,joint,weapon};
+  return {layer,bone,bonePoint,limb,attach,joint,weapon};
 }

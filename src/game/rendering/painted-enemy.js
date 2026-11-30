@@ -47,7 +47,7 @@ const organicArmor=new Set(['stone','chitin']);
 
 export function paintEnemy(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
   const [head,body,gear,family,tint]=paintedEnemies[id];
-  const {layer,bone,attach,joint,weapon}=paintRig(scene,ctx,ox,oy);
+  const {layer,bone,bonePoint,limb,attach,joint,weapon}=paintRig(scene,ctx,ox,oy);
   const lining=organicArmor.has(body)
     ? {tone:'#35332b',highlight:'#615747'}
     : {tone:'#2d2839',highlight:'#504656'};
@@ -111,26 +111,37 @@ export function paintEnemy(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
   }
   const hip=[x-w*.03,floor-h*.29*shrink+sit*.6];
   const shoulder=[x+w*.032+attack*w*.065,floor-h*.585*shrink+sit+bob];
+  const idle=clip==='idle';
   const foot=busy?Math.sin(beat)*w*.12:attack*w*.12;
-  for(const side of [-1,1]){
-    const toe=[x+side*(w*.12+foot),floor-(busy?Math.max(0,side*Math.sin(beat))*h*.12:0)];
-    const leg=[hip[0]+w*.088*side,hip[1]-1];
-    joint([hip,leg,toe],w*(heavy?.15:.12),lining);
-    bone(boot,leg,toe,w*(heavy?.26:.21),
-      {alpha:side<0?.75:1,tint});
+  for(const side of [1,-1]){
+    const sole=[x+side*(w*.16+foot),floor+(idle?1.3:0)-(busy?Math.max(0,side*Math.sin(beat))*h*.12:0)];
+    const root=[hip[0]+w*.08*side,hip[1]-1.3];
+    const knee=[(root[0]+sole[0])/2+1,(root[1]+sole[1])/2];
+    joint([hip,root],w*(heavy?.14:.10),lining);
+    limb(boot,[root,knee,sole],w*(heavy?.27:.23),
+      {jointRow:boot==='alloyBoot'?.33:.52,pivot:.39,flat:idle,alpha:side>0?.92:1,tint});
   }
+  const leftShoulder=[shoulder[0]+w*.16,shoulder[1]+h*.055];
+  const leftPalm=[x+w*(.34-attack*.1),floor-h*(.26+attack*.06)*shrink];
+  const leftElbow=[(leftShoulder[0]+leftPalm[0])/2+w*.028,(leftShoulder[1]+leftPalm[1])/2];
+  joint([shoulder,leftShoulder],w*.16,lining);
+  limb(sleeve,[leftShoulder,leftElbow,leftPalm],w*(heavy?.22:.19),{jointRow:.51,flip:true,tint,alpha:.92});
+
   const neck=[shoulder[0]+w*.035,shoulder[1]-.8];
   joint([hip,shoulder,neck],w*(heavy?.32:.25),lining);
-  bone(body,shoulder,hip,w*(heavy?.61:.49),{tint});
-  const elbow=[x+w*.23+attack*w*.1,shoulder[1]+h*.16];
-  const arm=[shoulder[0]+w*.12,shoulder[1]+h*.03];
-  joint([shoulder,arm,elbow],w*(heavy?.14:.11),lining);
-  bone(sleeve,arm,elbow,w*(heavy?.24:.18),{tint});
+  const bodyWidth=w*(heavy?.61:.49);
+  bone(body,shoulder,hip,bodyWidth,{tint});
   attach(head,neck,w*(heavy?.42:.36),h*.38*shrink,{anchor:[.55,.77],angle:roll+attack*.19,tint});
+  const rightShoulder=bonePoint(shoulder,hip,bodyWidth,[.23,.23]);
+  const rightPalm=idle?[x-w*.24,floor-h*.25]:[x+w*.23+attack*w*.1,shoulder[1]+h*.16];
+  const rightElbow=[(rightShoulder[0]+rightPalm[0])/2-w*.036,(rightShoulder[1]+rightPalm[1])/2+h*.026];
+  limb(sleeve,[rightShoulder,rightElbow,rightPalm],w*(heavy?.25:.23),{jointRow:.51,tint});
   if(gear==='shield'||gear==='bow'||gear==='crossbow'){
     const shield=gear==='shield';
     const anchor=shield?[.48,.49]:gear==='bow'?[.82,.52]:[.27,.65];
-    attach(gear,elbow,w*(shield?.38:gear==='bow'?.28:.48),h*(shield?.5:gear==='bow'?.61:.36)*shrink,
+    attach(gear,rightPalm,w*(shield?.38:gear==='bow'?.28:.48),h*(shield?.5:gear==='bow'?.61:.36)*shrink,
       {anchor,angle:shield?-.15+attack*.2:-attack*.24,tint:shield?tint:null});
-  } else if(gear)weapon(gear,elbow,[elbow[0]+w*(.28+attack*.09),elbow[1]-h*(.35-attack*.38)],h*.16);
+  } else if(gear)weapon(gear,rightPalm,
+    [rightPalm[0]+w*(idle?-.21:.28+attack*.09),rightPalm[1]-h*(.35-attack*.38)],h*.16);
+
 }

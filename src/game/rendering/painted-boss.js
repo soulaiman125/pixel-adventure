@@ -16,7 +16,7 @@ const attackClips=new Set(['strike','attack','wave','bolts','impact']);
 
 export function paintBoss(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
   const [head,body,gear,tint]=paintedBosses[id];
-  const {layer,bone,attach,joint,weapon}=paintRig(scene,ctx,ox,oy);
+  const {bone,limb,attach,joint,weapon}=paintRig(scene,ctx,ox,oy);
   const cycle=cycles.has(clip);
   const t=frame/Math.max(1,count-Number(!cycle));
   const hit=clip==='hurt',death=clip==='death'||clip==='defeat'||clip==='defeated';
@@ -54,7 +54,10 @@ export function paintBoss(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
     return;
   }
 
-  const hip=[x-w*.065,y+h*.24],leftFoot=[x-w*.16,h*.942],rightFoot=[x+w*.15+swing*w*.07,h*.943];
+  const hip=[x-w*.04,y+h*.24];
+  const resting=clip==='waiting'||clip==='idle';
+  const soleY=resting?h-1:h*.95;
+  const leftFoot=[x+w*(.15+swing*.07),soleY],rightFoot=[x-w*.21,soleY];
   const shoulder=[x+w*.06,y-h*.01];
   const metal=heavy||id==='cyber';
   const boot=metal?'alloyBoot':'boot';
@@ -70,31 +73,36 @@ export function paintBoss(scene,ctx,ox,oy,w,h,id,clip,frame,count) {
     attach('wyrmWing',wing,w*.47,h*.58,{anchor:[.92,.38],angle:-.30-turn-swing*.25,tint,alpha:.90});
     attach('wyrmWing',[x+w*.07,y+h*.12],w*.40,h*.56,{anchor:[.92,.38],angle:.18+turn,flip:true,tint,alpha:.72});
   } else {
-    const leftHip=[hip[0]-w*.07,hip[1]], rightHip=[hip[0]+w*.07,hip[1]];
-    joint([leftFoot,leftHip,hip,rightHip,rightFoot],w*(heavy?.105:.078),lining);
-    bone(boot,leftHip,leftFoot,w*(heavy?.22:.16),{tint,alpha:.87});
-    bone(boot,rightHip,rightFoot,w*(heavy?.21:.17),{tint});
+    const leftHip=[hip[0]+w*.085,hip[1]], rightHip=[hip[0]-w*.085,hip[1]];
+    for(const [root,sole,alpha] of [[leftHip,leftFoot,.92],[rightHip,rightFoot,1]]) {
+      const knee=[(root[0]+sole[0])/2+w*.023,(root[1]+sole[1])/2];
+      joint([hip,root],w*(heavy?.105:.078),lining);
+      limb(boot,[root,knee,sole],w*(heavy?.22:.18),
+        {jointRow:boot==='alloyBoot'?.33:.52,pivot:.39,flat:resting,tint,alpha});
+    }
   }
   const bodyW=w*(heavy?.59:id==='queen'?.47:.54);
   const bodyH=h*(id==='queen'?.57:heavy?.54:.48);
   const neck=[x+w*.063,y-h*.035];
-  const rearHand=[x-w*.20,y+h*(.23+swing*.12)];
-  const guard=[x+w*(.22+swing*.09),y+h*(.21+throwback-swing*.12)];
-  const frontShoulder=[shoulder[0]+w*.08,shoulder[1]+h*.095];
-  joint([shoulder,frontShoulder,guard],w*.075,lining);
+  const leftShoulder=[x+w*.21,y+h*.05];
+  const leftPalm=[x+w*(.35-swing*.064),y+h*(.31+swing*.08)];
+  const leftElbow=[(leftShoulder[0]+leftPalm[0])/2+w*.045,(leftShoulder[1]+leftPalm[1])/2];
+  const rightShoulder=[x-w*.145,y+h*.086];
+  const rightPalm=resting?[x-w*.235,y+h*.37]:[x+w*(.22+swing*.09),y+h*(.21+throwback-swing*.12)];
+  const rightElbow=[(rightShoulder[0]+rightPalm[0])/2-w*.048,(rightShoulder[1]+rightPalm[1])/2+h*.036];
   joint([hip,shoulder],w*.19,lining);
   joint([shoulder,neck],w*.12,lining);
-  joint([shoulder,[x-w*.115,y+h*.07],rearHand],w*.08,lining);
-  bone(sleeve,[x-w*.08,y+h*.04],rearHand,w*(heavy?.16:.13),{tint,alpha:.82});
+  joint([shoulder,leftShoulder],w*.11,lining);
+  limb(sleeve,[leftShoulder,leftElbow,leftPalm],w*(heavy?.19:.16),{jointRow:.51,tint,flip:true,alpha:.92});
   attach(body,[x+w*.02,y+h*.06],bodyW,bodyH,{anchor:[.5,.23],angle:turn*.72,tint});
   const skullW=w*(id==='queen'?.40:heavy?.35:.36),skullH=h*(heavy?.40:.46);
   attach(head,neck,skullW,skullH,{anchor:[.55,.79],angle:turn});
-  bone(sleeve,frontShoulder,guard,w*(heavy?.17:.14),{tint});
-  if(gear==='shield')attach(gear,guard,w*.32,h*.49,{anchor:[.48,.49],angle:.11+turn,tint});
+  limb(sleeve,[rightShoulder,rightElbow,rightPalm],w*(heavy?.19:.17),{jointRow:.51,tint});
+  if(gear==='shield')attach(gear,rightPalm,w*.32,h*.49,{anchor:[.48,.49],angle:.11+turn,tint});
   else {
     const length=w*(id==='emperor'?.34:id==='cyber'?.32:.29);
-    const point=[guard[0]+length*(swing>.5?.54:-.61),guard[1]-h*(.19+swing*.25)];
-    weapon(gear,guard,point,h*(id==='emperor'?.19:.135),{anchor:.17});
+    const point=[rightPalm[0]+length*(swing>.5?.54:-.49),rightPalm[1]-h*(resting?.11:.19+swing*.25)];
+    weapon(gear,rightPalm,point,h*(id==='emperor'?.19:.135),{anchor:.17});
   }
   ctx.restore();
 }
