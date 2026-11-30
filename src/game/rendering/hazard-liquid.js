@@ -1,3 +1,4 @@
+import { flowSurface } from './flow-materials.js';
 import { makeCanvas } from './lighting.js';
 import { canvasLayer } from './projected-shadows.js';
 
@@ -150,7 +151,7 @@ function liquidTiles(textures, kind) {
   falloff.addColorStop(1,'transparent');
   wash.fillStyle=falloff;
   wash.fillRect(0,0,64,46);
-  const material={base,halo,bright,shine,dark};
+  const material={base,halo,bright,shine,dark,surface:textures.get('surface-materials').getSourceImage()};
   cache.set(kind,material);
   return material;
 }
@@ -165,7 +166,7 @@ export function addLiquidArt(scene, kind, depth, left, width) {
     const first=Math.max(left, camera.scrollX-4);
     const last=Math.min(right, camera.scrollX+camera.width+4);
     if (first>=last) return;
-    const {base,halo,bright,shine,dark}=liquidTiles(scene.textures,kind);
+    const {base,halo,bright,shine,dark,surface}=liquidTiles(scene.textures,kind);
     const {top,height,phase,warning}=state;
     const mobileLow=scene.game.canvas.height<=220;
     const reduced=scene.ui.reduceMotion;
@@ -198,6 +199,10 @@ export function addLiquidArt(scene, kind, depth, left, width) {
     const flow=(time*(kind==='lava'?.046:.028))%TILE;
     const start=left+flow+Math.floor((first-left-flow)/TILE)*TILE;
     for (let x=start;x<last;x+=TILE) ctx.drawImage(base,x,top-2,TILE,height+4);
+    // Keep the bright moving boundary readable above the darker basalt or duckweed.
+    ctx.globalAlpha = kind === 'lava' ? .94 : .83;
+    flowSurface(ctx, surface, kind === 'lava' ? 'lava' : 'marsh', first, last,
+      top - 2, height + 4, time, kind === 'lava' ? .013 : .006);
     if (strength<1) {
       ctx.fillStyle=dark;
       ctx.globalAlpha=1-strength;
@@ -205,7 +210,7 @@ export function addLiquidArt(scene, kind, depth, left, width) {
     }
     ctx.globalAlpha=.89*strength;
     ctx.strokeStyle=bright;
-    ctx.lineWidth=2.7;
+    ctx.lineWidth=kind==='lava'?1.25:1.65;
     ctx.beginPath();
     for (let x=first;x<last+6;x+=6) ctx.lineTo(Math.min(last,x),top+ripple(x)+1);
     ctx.stroke();

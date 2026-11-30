@@ -50,6 +50,7 @@ export function fallingTrapFrame(x,floor,time) {
 function falling(scene,type,x,y,width) {
   const ice=type==='icicle';
   const art=scene.add.graphics().setDepth(5).setName('hazard-'+type);
+  const crystal=ice ? scene.add.image(x,25,'hazard-props',0).setDisplaySize(width,18).setDepth(5.01) : null;
   let previous;
   return time=>{
     const frame=fallingTrapFrame(x,y,time);
@@ -57,6 +58,8 @@ function falling(scene,type,x,y,width) {
     const near=Math.abs(scene.player.x-x)<140;
     const warning=frame.phase==='warning';
     const shake=warning&&!scene.ui.reduceMotion?Math.sin(time*.098)*frame.age*1.8:0;
+    crystal?.setVisible(visible && (warning || frame.phase==='flight'))
+      .setPosition(x+shake,frame.y).setAlpha(warning?.80:.96);
     art.setVisible(visible);
     if(visible){
       const direction=scene.lightRig?surfaceLight(scene.lightRig,x,frame.y).direction:0;
@@ -71,22 +74,6 @@ function falling(scene,type,x,y,width) {
   };
 }
 
-function paintJet(art,x,top,width,height,clock) {
-  const lean=Math.sin(clock*.023)*width*.18;
-  for(const [color,fraction,inset] of [[0xde473d,1,0],[0xff9344,.77,4],[0xffe19d,.44,12]]) {
-    const radius=width*fraction*.5;
-    const bottom=top+height;
-    const crest=top+inset;
-    art.fillStyle(color,.94).beginPath().moveTo(x-radius,bottom);
-    for (const side of [-1,1]) for (let step=1;step<=5;step++){
-      const t=side<0?step/5:1-step/5;
-      const edge=radius*Math.sqrt(1-t)*(1+.16*Math.sin(clock*.028+t*10));
-      art.lineTo(x+lean*t+edge*side,bottom+(crest-bottom)*t);
-    }
-    art.closePath().fillPath();
-  }
-}
-
 function flame(scene,type,x,y,width) {
   if (type==='lava') {
     const draw=addLiquidArt(scene,'lava',1,x-width/2,width);
@@ -96,6 +83,9 @@ function flame(scene,type,x,y,width) {
     };
   }
   const art=scene.add.graphics().setDepth(1).setName('hazard-'+type);
+  const vent=scene.add.image(x,y+1,'hazard-props',2).setOrigin(.5,1)
+    .setDisplaySize(width*1.46,9).setDepth(.99);
+  const flameSprite=scene.add.image(x,y,'hazard-props',3).setOrigin(.5,1).setDepth(1.05);
   let wasActive=false;
   let nextEmber=0;
   return time=>{
@@ -111,10 +101,10 @@ function flame(scene,type,x,y,width) {
     const height=type==='jet'?40:12;
     const t=(phase-650)/950;
     const top=type==='jet'?y-height:y-12-106*t*(1-t);
+    vent.setVisible(visible);
+    flameSprite.setVisible(visible && active);
     if(visible){
-      art.clear().fillStyle(0x4a3141).fillEllipse(x,y-1,width+4,7);
-      art.fillStyle(0x8c5a54).fillEllipse(x,y-3,width+1,4.5);
-      art.fillStyle(0x2e1f31).fillEllipse(x,y-3,width*.69,2.6);
+      art.clear();
       if(warning){
         const pressure=phase/650;
         art.fillStyle(0xef6b43,.32+pressure*.31).fillEllipse(x,y-4,width*pressure+5,5+pressure*3);
@@ -124,12 +114,8 @@ function flame(scene,type,x,y,width) {
       }else if(active){
         const waft=1.8*Math.sin(tick*.022);
         art.fillStyle(0xf65533,.27).fillEllipse(x+waft,top+height/2,width*1.6,height*1.04);
-        if(type==='jet') paintJet(art,x,top,width,height,tick);
-        else {
-          art.fillStyle(0xea553c,.91).fillEllipse(x,top+height*.53,width,height);
-          art.fillStyle(0xff9b45,1).fillEllipse(x+waft*.43,top+height*.59,width*.69,height*.79);
-          art.fillStyle(0xffe29a,.95).fillEllipse(x-waft*.33,top+height*.65,width*.31,height*.61);
-        }
+        flameSprite.setFrame(3+Math.floor(tick/68)%9).setPosition(x,top+height)
+          .setDisplaySize(width*(type==='jet'?1.34:1.16),height);
         if(!reduced&&time>=nextEmber&&Math.abs(scene.player.x-x)<165){
           nextEmber=time+190;
           scene.feedback?.emitHazard('ember',x+waft,top+height*.41);

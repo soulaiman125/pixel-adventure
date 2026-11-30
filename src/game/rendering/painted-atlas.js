@@ -71,7 +71,9 @@ export function paintedAtlas(scene,key,width,height,clips,paint) {
         const canvas = makeCanvas(pixelWidth, pixelHeight);
         const ctx = canvas.getContext('2d');
         ctx.scale(density, density);
-        ctx.imageSmoothingQuality = 'high';
+        // Bilinear sampling keeps the small moving joints smooth without running
+        // a high-order downsampling filter on every part of a new animation pose.
+        ctx.imageSmoothingQuality = 'low';
         paint(ctx, 0, 0, clip, n, count, palette);
         return canvas;
       });

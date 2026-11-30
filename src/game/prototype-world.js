@@ -1,3 +1,4 @@
+import { backdropAsset } from './rendering/painted-parts.js';
 import { paintCoin } from './rendering/world-materials.js';
 import { lightProp } from './rendering/light-rig.js';
 import { VIEW_HEIGHT } from './level-one.js';
@@ -7,7 +8,15 @@ export const isVerdantPrototype = level => level?.name === 'Verdant Hills';
 
 export function preloadPrototype(scene) {
   for (const [name, file] of [['field-valley','verdant-valley'], ['field-hall','titan-hall']]) {
-    if (!scene.textures.exists(name)) scene.load.image(name, import.meta.env.BASE_URL + 'prototype/' + file + '.webp');
+    if (!scene.textures.exists(name)) scene.load.image(name, backdropAsset(scene, 'prototype', file));
+  }
+  if (!scene.textures.exists('verdant-river')) {
+    scene.load.spritesheet('verdant-river', import.meta.env.BASE_URL + 'prototype/verdant-river.webp',
+      { frameWidth: 248, frameHeight: 74 });
+  }
+  if (!scene.textures.exists('verdant-trees')) {
+    scene.load.spritesheet('verdant-trees', import.meta.env.BASE_URL + 'prototype/verdant-trees.webp',
+      { frameWidth: 192, frameHeight: 256 });
   }
 }
 
@@ -18,12 +27,31 @@ function seeded(seed) {
 export function createValley(scene) {
   if (!scene.textures.exists('field-valley')) return null;
   const vista = scene.add.image(0, 0, 'field-valley').setOrigin(0).setScrollFactor(0).setDepth(-12);
-  const mid = scene.add.graphics().setScrollFactor(0).setDepth(-10);
-  const seed = seeded(91);
-  const grove = Array.from({ length: 38 }, (_, index) => ({
-    x: index * 23 + Math.floor(seed() * 17), y: 184 + Math.floor(seed() * 22),
-    height: 15 + Math.floor(seed() * 30), width: 11 + Math.floor(seed() * 10),
-  }));
+  // The transparent animation follows the painted riverbanks in the 1536×1024 master.
+  const river = scene.add.image(0, 0, 'verdant-river', 0)
+    .setName('valley-river').setOrigin(0).setScrollFactor(0).setDepth(-11.9);
+  const key = 'verdant-grove-strip';
+  const period = 875;
+  if (!scene.textures.exists(key)) {
+    const texture = scene.textures.createCanvas(key, period * 2, 144);
+    const ctx = texture.context;
+    const trees = scene.textures.get('verdant-trees').getSourceImage();
+    const seed = seeded(91);
+    // Paint the repeating treeline once. Camera movement only scrolls the strip.
+    ctx.scale(2, 2);
+    for (let i = 0; i < 38; i++) {
+      const x = i * 23 + Math.floor(seed() * 17);
+      const foot = 65 + seed() * 8;
+      const height = 27 + seed() * 29;
+      const width = height * .75;
+      for (const offset of [-period, 0, period]) {
+        ctx.drawImage(trees, (i % 3) * 192, 0, 192, 256, x + offset - width / 2, foot - height, width, height);
+      }
+    }
+    texture.refresh();
+  }
+  const mid = scene.add.tileSprite(0, VIEW_HEIGHT - 72, scene.scale.width, 72, key)
+    .setOrigin(0).setScrollFactor(0).setDepth(-10).setAlpha(.77).setTileScale(.5);
   let span = 0;
   let drift = -1;
   return {
@@ -32,26 +60,25 @@ export function createValley(scene) {
       span = Math.max(scene.scale.width + 92, 350);
       const height = Math.ceil(span * 2 / 3);
       vista.setDisplaySize(span, height).setY(Math.floor((VIEW_HEIGHT - height) * .55));
+      river.setDisplaySize(span * 496/1536, height * 148/1024);
+      river.y = vista.y + height * 517/1024;
+      mid.setSize(scene.scale.width, 72);
       drift = -1;
+    },
+    setVisible(visible) {
+      vista.setVisible(visible);
+      river.setVisible(visible);
+      mid.setVisible(visible);
     },
     scroll(position) {
       vista.x = -Math.min(span - scene.scale.width, Math.round(position * .048));
+      river.x = vista.x + span * 786/1536;
+      const frame = scene.ui.reduceMotion ? 0 : Math.floor(scene.elapsed / 95) % 16;
+      if (river.frame.name !== frame) river.setFrame(frame);
       const offset = Math.floor(position * .18);
       if (offset === drift) return;
       drift = offset;
-      mid.clear();
-      for (const tree of grove) {
-        const x = (tree.x - offset % 875 + 875) % 875 - 23;
-        if (x > scene.scale.width + 15) continue;
-        const { y, height, width } = tree;
-        mid.fillStyle(0x102f35, .40).fillRect(x - 1, y-height, 3, height+30);
-        for (let tier=0;tier<4;tier++) {
-          const t = Math.floor(tier*height/6);
-          const w = 4 + Math.floor(width * (tier+1)/4);
-          mid.fillStyle(tier%2 ? 0x294d48 : 0x1a403e, .58)
-            .fillTriangle(x,y-height+t-5,x-w,y-height+t+10,x+w,y-height+t+10);
-        }
-      }
+      mid.tilePositionX = (offset % period) * 2;
     },
   };
 }
@@ -89,17 +116,7 @@ export function createTitanHall(scene) {
 
 function foliage(context,x,y,kind) {
   const {rect:r,shape:s} = pixelPen(context,x,y);
-  if (kind === 'tree') {
-    s('#1b3a35',[20,63],[25,36],[27,20],[22,15],[34,10],[39,24],[35,42],[43,63]);
-    s('#5e5941',[25,63],[28,37],[29,22],[34,24],[33,45],[36,63]);
-    r('#a48750',29,41,2,17);
-    for (const [cx,cy,size] of [[13,25,12],[21,16,14],[33,11,16],[44,20,14],[49,29,10],[31,26,16],[20,32,11]]) {
-      s('#1c473d',[cx-size,cy],[cx-size+5,cy-8],[cx-2,cy-12],[cx+8,cy-10],[cx+size,cy-2],[cx+size-3,cy+6],[cx-6,cy+8]);
-      s('#3b764b',[cx-size+2,cy-2],[cx-size+7,cy-8],[cx,cy-10],[cx+8,cy-8],[cx+size-1,cy-1],[cx+2,cy-2],[cx-5,cy+1]);
-      r('#6c9c53',cx-5,cy-8,6,2);
-      r('#8db565',cx-4,cy-9,3,1);
-    }
-  } else if (kind === 'shrub') {
+  if (kind === 'shrub') {
     s('#24493c',[0,18],[3,11],[8,10],[10,6],[15,4],[18,7],[22,7],[26,12],[28,18]);
     s('#4d814c',[3,14],[8,12],[10,8],[15,5],[19,8],[22,8],[24,13],[16,11],[11,13]);
     r('#abc76c',12,7,4,1);
@@ -117,10 +134,11 @@ function foliage(context,x,y,kind) {
 }
 
 export function valleyProps(scene) {
-  actorAtlas(scene, 'field-flora',64,63,{ tree:1,shrub:1,flowers:1 },foliage);
+  actorAtlas(scene, 'field-flora',64,63,{ shrub:1,flowers:1 },foliage);
   const branches = [];
   for (const [x, scale] of scene.level.trees) {
-    const image = lightProp(scene,scene.add.image(x,184,'field-flora','tree0').setOrigin(.5,1).setDepth(-3).setScale(scale*1.3),'fixed');
+    const image = lightProp(scene,scene.add.image(x,184,'verdant-trees',branches.length % 3)
+      .setOrigin(.5,1).setDepth(-3).setDisplaySize(68*scale,90*scale),'fixed');
     branches.push(image);
   }
   const random=seeded(436);

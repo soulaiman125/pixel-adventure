@@ -14,6 +14,9 @@ const profileRefraction=process.env.PIXEL_HAZARD_PROFILE==='refraction';
 const browser=await chromium.launch({channel:'msedge'});
 const wanted=new Set((process.env.PIXEL_HAZARD_CASES??'').split(',').filter(Boolean));
 const scenarios=[
+  {name:'river',stage:1,x:240,y:181},
+  {name:'tide',stage:37,x:179,y:181},
+  {name:'marsh',stage:23,x:300,y:181},
   {name:'lava',stage:13,x:279,y:181},
   {name:'ice',stage:9,x:135,y:181},
   {name:'timber-ledge',stage:15,x:321,y:181},
@@ -193,7 +196,31 @@ async function evidence(scenario) {
     });
   }
   const stop=await record(page);
-  if(scenario.name==='lava'){
+  if (['river','tide','marsh'].includes(scenario.name)) {
+    // Sample only the water inside the running game canvas, away from the HUD and player.
+    const samples = await page.evaluate(async name => {
+      const scene = window.artScene;
+      const camera = scene.cameras.main;
+      const river = scene.children.getByName('valley-river');
+      const point = name === 'river'
+        ? [river.x + river.displayWidth*.58, river.y + river.displayHeight*.81]
+        : [name === 'tide' ? 101-camera.scrollX : 345-camera.scrollX, name === 'tide' ? 171 : 202];
+      const canvas = scene.game.canvas, context = scene.game.context;
+      const signatures = [];
+      for (let i=0; i<6; i++) {
+        await new Promise(resolve => setTimeout(resolve, 150));
+        const sx = canvas.width/scene.scale.width, sy = canvas.height/scene.scale.height;
+        const pixels=context.getImageData(Math.floor(point[0]*sx),Math.floor(point[1]*sy),
+          Math.max(3,Math.floor(9*sx)),Math.max(2,Math.floor(3*sy))).data;
+        let hash=0;
+        for (const channel of pixels) hash=(Math.imul(31,hash)+channel)|0;
+        signatures.push(hash);
+      }
+      return signatures;
+    },scenario.name);
+    assert(new Set(samples).size>=3, scenario.name+' water surface must move');
+    await page.waitForTimeout(1400);
+  } else if(scenario.name==='lava'){
     await page.waitForFunction(()=>hazardEvents.filter(e=>e.kind==='ember').length>=4);
     await page.keyboard.press('KeyD',{delay:65});
     await page.waitForTimeout(1700);

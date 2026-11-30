@@ -1,10 +1,11 @@
 import { createThemeArt } from "./art.js";
 import { VIEW_HEIGHT } from "./level-one.js";
+import { backdropAsset } from "./rendering/painted-parts.js";
 import { softenDistance } from "./swamp/post.js";
 
 export function preloadWorlds(scene) {
   if (!scene.textures.exists('swamp-distance'))
-    scene.load.image('swamp-distance', import.meta.env.BASE_URL + 'worlds/forgotten-swamp.webp');
+    scene.load.image('swamp-distance', backdropAsset(scene, 'worlds', 'forgotten-swamp'));
   for (const theme of [
     "canyon",
     "crystal",
@@ -17,7 +18,7 @@ export function preloadWorlds(scene) {
     if (!scene.textures.exists(key))
       scene.load.image(
         key,
-        import.meta.env.BASE_URL + "worlds/" + theme + ".webp",
+        backdropAsset(scene, "worlds", theme),
       );
   }
 }

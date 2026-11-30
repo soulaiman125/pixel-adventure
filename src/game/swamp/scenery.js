@@ -115,20 +115,35 @@ export function createSwampBackdrop(scene) {
   const base = scene.swamp.options.post ? softenDistance(source) : source;
   const opacity = [.15, .40, .27, .48];
   const mobile = paintedSpriteTier(scene.textures).density === 3;
-  const render=canvasLayer(scene,-13,(ctx,camera)=>{
+  let cachedView, cachedX;
+  const render=canvasLayer(scene,-13,(target,camera)=>{
+    // At minimum phone resolution the background can be reused while the
+    // camera rests. Actors, interactive water and lights still animate above it.
+    const underLoad = mobile && scene.game.canvas.height <= VIEW_HEIGHT;
+    const cameraX = Math.round(camera.scrollX);
+    if (underLoad && cachedView?.width === camera.width && cameraX === cachedX) {
+      target.drawImage(cachedView,0,0);
+      return;
+    }
+    if (underLoad && cachedView?.width !== camera.width) cachedView = makeCanvas(camera.width,VIEW_HEIGHT);
+    const ctx = underLoad ? cachedView.getContext('2d') : target;
+    ctx.globalAlpha = 1;
     const span=Math.max(camera.width+164,VIEW_HEIGHT*source.width/source.height);
     const slide=(scene.level.width-camera.width)>0 ? camera.scrollX/(scene.level.width-camera.width) : 0;
     ctx.imageSmoothingEnabled=true;
     ctx.drawImage(base,-(span-camera.width)*(.2+.57*slide),0,span,VIEW_HEIGHT);
     // The two tree overlays are full-screen blends. Keep the vista, ruins and
     // near foliage when a mobile device has hit the minimum render resolution.
-    const underLoad = mobile && scene.game.canvas.height <= VIEW_HEIGHT;
     layers.forEach(({canvas,speed},i)=>{
       if (underLoad && (i === 0 || i === 2)) return;
       const shift=(camera.scrollX*speed)%width;
       ctx.globalAlpha=opacity[i];
       for(let x=-shift;x<camera.width;x+=width)ctx.drawImage(canvas,x,0);
     });
+    if (underLoad) {
+      cachedX = cameraX;
+      target.drawImage(cachedView,0,0);
+    }
   },false);
   return { layers, resize(){}, scroll(){},
     setVisible(visible){render.setVisible(visible);} };

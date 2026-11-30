@@ -1,3 +1,4 @@
+import { flowSurface } from '../rendering/flow-materials.js';
 import { VIEW_HEIGHT } from '../level-one.js';
 import { makeCanvas } from '../rendering/lighting.js';
 import { randomFrom, shape, treeTexture } from './scenery.js';
@@ -80,6 +81,7 @@ export function addSwampWater(scene) {
   const pools = scene.level.hazards.filter(({kind}) => kind === 'poisonPool');
   const view = scene.textures.get(scene.textures.exists('swamp-distance') ? 'swamp-distance' : 'campaign-world-jungle').getSourceImage();
   // Reuse the lit vista as a reflection plate. Copying the live playfield caused a Canvas readback on each moving frame.
+  const surface = scene.textures.get('surface-materials').getSourceImage();
   const reflection = makeCanvas(720,31);
   reflection.getContext('2d').drawImage(view,0,view.height*.55,view.width,view.height*.33,0,0,720,31);
   canvasLayer(scene, -.82, (ctx, camera) => {
@@ -95,7 +97,13 @@ export function addSwampWater(scene) {
       if (right <= x) continue;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(x, y, right - x, VIEW_HEIGHT - y);
+      const wave = wx => .74 * Math.sin((wx + camera.scrollX) * .17 - time * 1.5);
+      ctx.moveTo(x,y+wave(x));
+      for(let wx=x+4;wx<right;wx+=4) ctx.lineTo(wx,y+wave(wx));
+      ctx.lineTo(right,y+wave(right));
+      ctx.lineTo(right,VIEW_HEIGHT);
+      ctx.lineTo(x,VIEW_HEIGHT);
+      ctx.closePath();
       ctx.clip();
       const wet = ctx.createLinearGradient(0, y, 0, VIEW_HEIGHT);
       wet.addColorStop(0, '#8caa49b5');
@@ -108,13 +116,18 @@ export function addSwampWater(scene) {
         ctx.globalAlpha = .37 - row * .01;
         ctx.drawImage(reflection,reflectionScroll,28-row,540,3,displacement,y+row,width,3);
       }
-      ctx.globalAlpha = .74;
-      ctx.fillStyle = '#bfce70';
-      ctx.fillRect(x, y, right - x, 1);
-      ctx.globalAlpha = .28;
-      for (let i = 0; i < 8; i++) {
-        const wx = (i * 43 + pool.x - time * (3 + i % 3)) % Math.max(1, right - x);
-        ctx.fillRect(x + wx, y + 3 + i * 2.6, 8 + i % 3 * 5, .75);
+      ctx.globalAlpha=.47;
+      ctx.translate(-camera.scrollX,0);
+      flowSurface(ctx,surface,'marsh',x+camera.scrollX,right+camera.scrollX,y-1,VIEW_HEIGHT-y+1,time*650,.0055);
+      ctx.lineWidth = .65;
+      ctx.strokeStyle='#cad798';
+      for (let i = 0; i < 4; i++) {
+        const worldX = pool.x - pool.width/2 + (i+.5)*pool.width/4;
+        const cycle = (time*.48+i*.37)%1;
+        ctx.globalAlpha=(1-cycle)*.57;
+        ctx.beginPath();
+        ctx.ellipse(worldX,y+4+i*3,1+cycle*7,.45+cycle*1.6,0,0,Math.PI*2);
+        ctx.stroke();
       }
       ctx.restore();
     }

@@ -1,3 +1,4 @@
+import { flowSurface, grain } from './flow-materials.js';
 import { canvasLayer } from './projected-shadows.js';
 import { makeCanvas } from './lighting.js';
 import { GROUND_Y } from '../level-one.js';
@@ -51,6 +52,12 @@ export function paintWoodenFloorTrap(art, frame, clock, reduced) {
     polygon(art,0x7a6246,1,[[end,hingeY],[split,hingeY-rise],[split,hingeY+1.2-rise],[end,hingeY+1.5]]);
     art.lineStyle(.6,0xaa8e5a,.58).lineBetween(end-side,hingeY+.35,split+side,hingeY+.35-rise);
     art.lineStyle(.7,0x354a35,.93).lineBetween(end,hingeY+.25,end-side*4,hingeY+.25-rise*.34);
+    // Torn end-grain stays on each leaf of the trapdoor as the hinges swing.
+    for (let mark=1;mark<=3;mark++) {
+      const t=mark/5, gx=end+(split-end)*t, gy=hingeY-rise*t;
+      art.lineStyle(.42,mark===2?0xdab187:0x30251e,.82)
+        .lineBetween(gx,gy+1.65,gx+(split-end)*.17,gy+1.45-rise*.17);
+    }
     art.fillStyle(0xc9a76a,.62).fillCircle(end-side*2.6,hingeY+1.4,.62);
   }
   if (phase==='warning') {
@@ -94,6 +101,10 @@ export function paintDroppingHazard(art, ice, x, floor, cx, cy, width, phase, ag
     polygon(art,0x8ad7ed,1,[[cx-w,cy-7],[cx-w*.12,cy-9],[cx+1,tip],[cx-w*.42,cy+.1]]);
     polygon(art,0x429aaf,1,[[cx-w*.12,cy-9],[cx+w*.94,cy-8],[cx+w*.54,cy-1],[cx+1,tip]]);
     polygon(art,0xcbf7ff,.77,[[cx-w*.52,cy-6],[cx+w*.08,cy-7],[cx+.2,tip-1],[cx-1.6,cy-.4]]);
+    // Refracted slivers and trapped air sit inside the tapered silhouette.
+    polygon(art,0xe9fcff,.53,[[cx-w*.83,cy-6],[cx-w*.18,cy-7.2],[cx-w*.33,cy-3.1]]);
+    polygon(art,0x226582,.65,[[cx+w*.65,cy-6],[cx+w*.31,cy-.5],[cx+.6,tip-2]]);
+    art.fillStyle(0xe0f8ff,.71).fillEllipse(cx-w*.18,cy-3.8,1.15,.66);
     const side=light>0?1:-1;
     art.lineStyle(.8,0xf4fdff,.86).lineBetween(cx+side*w*.63,cy-5,cx+side,Math.max(cy-5,tip-4));
     if (phase==='warning') {
@@ -107,39 +118,57 @@ export function paintDroppingHazard(art, ice, x, floor, cx, cy, width, phase, ag
   }
 }
 
-function timber(ctx, width, height) {
-  const grain=ctx.createLinearGradient(0,0,0,height);
-  grain.addColorStop(0,'#bc8460');
-  grain.addColorStop(.24,'#89604e');
-  grain.addColorStop(1,'#493143');
-  ctx.fillStyle=grain;
-  ctx.fillRect(0,0,width,height);
-  ctx.strokeStyle='#dfa372';
-  ctx.lineWidth=.5;
-  ctx.beginPath();
-  ctx.moveTo(1,.5);
-  ctx.lineTo(width-1,.5);
-  ctx.stroke();
-  ctx.strokeStyle='#553448';
-  for (let i=0;i<3;i++) {
-    ctx.beginPath();
-    ctx.moveTo(1,2+i*1.4);
-    ctx.bezierCurveTo(width*.24,1+i,width*.61,4+i,width-1,2+i*1.2);
-    ctx.stroke();
-  }
-}
-
 export function addCurrentArt(scene, wind, water) {
   if(!wind.length&&!water.length) return;
   const air=wind.length?scene.add.graphics().setDepth(-1).setName('wind-current'):null;
-  const tide=water.length?scene.add.graphics().setDepth(-.35).setName('tide-current'):null;
+  // Ground each current between wet banks; the existing water bounds still drive physics.
+  for (const [left,right,,surface] of water) {
+    const h = GROUND_Y-surface;
+    for (const [bank,flip] of [[left,false],[right,true]]) {
+      scene.add.image(bank,GROUND_Y+1,'hazard-props',1).setOrigin(.5,1)
+        .setDisplaySize(h*2.05,h*1.08).setDepth(-.31).setFlipX(flip);
+    }
+  }
+  const material = water.length ? scene.textures.get('surface-materials').getSourceImage() : null;
+  if (water.length) canvasLayer(scene, -.35, (ctx, camera) => {
+    const time = scene.ui.reduceMotion ? 0 : scene.elapsed;
+    for (const [left, right, flow, surface] of water) {
+      const start = Math.max(left, camera.scrollX - 2);
+      const end = Math.min(right, camera.scrollX + camera.width + 2);
+      if (end <= start) continue;
+      const direction = Math.sign(flow), depth = GROUND_Y - surface;
+      // Shallow shelving at the two banks gives the pool a tapered shoreline.
+      const shoal = x => Math.max(0, 1 - Math.min(x-left,right-x)/8) ** 2 * depth*.70;
+      const wave = x => surface + shoal(x) + .9 * Math.sin(x * .16 - time * .003 * direction)
+        + .52 * Math.sin(x * .31 - time * .002 * direction);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(start, wave(start));
+      for (let x = start + 3; x < end; x += 3) ctx.lineTo(x, wave(x));
+      ctx.lineTo(end, wave(end));
+      ctx.lineTo(end, GROUND_Y);
+      ctx.lineTo(start, GROUND_Y);
+      ctx.closePath();
+      ctx.clip();
+      ctx.globalAlpha = .69;
+      flowSurface(ctx, material, 'river', start, end, surface - 2, depth + 2, time, .031 * direction);
+      ctx.globalAlpha = .64;
+      ctx.strokeStyle = '#c6f5ee';
+      ctx.lineWidth = .8;
+      ctx.beginPath();
+      for (let x = start; x <= end + 3; x += 3) ctx.lineTo(Math.min(x, end), wave(Math.min(x, end)) + .6);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }).setName('tide-current');
   let previous=-1;
   return elapsed=>{
     const tick=Math.floor(elapsed/34);
     if(previous===tick) return;
     previous=tick;
     const time=scene.ui.reduceMotion?0:elapsed;
-    air?.clear();
+    if (!air) return;
+    air.clear();
     for(const [left,right,force] of wind) {
       if(!visibleHazard(scene,left,right)) continue;
       const direction=Math.sign(force), width=right-left;
@@ -149,21 +178,6 @@ export function addCurrentArt(scene, wind, water) {
         const to=Math.max(left,Math.min(right,x+direction*9));
         air.lineStyle(.8,0xa6edef,.54).lineBetween(x,y,to,y-1);
         air.fillStyle(0xc8f3f3,.61).fillTriangle(to-direction*4,y-3,to,y-1,to-direction*4,y+1);
-      }
-    }
-    tide?.clear();
-    for(const [left,right,flow,surface] of water) {
-      if(!visibleHazard(scene,left,right)) continue;
-      const width=right-left, height=GROUND_Y-surface, direction=Math.sign(flow);
-      tide.fillStyle(0x54bccf,.19).fillRect(left,surface,width,height);
-      tide.lineStyle(1,0xa2e6ed,.63).beginPath().moveTo(left,surface);
-      for(let x=left+4;x<right;x+=4) tide.lineTo(x,surface+1.18*Math.sin((x-time*.032*direction)*.14));
-      tide.lineTo(right,surface).strokePath();
-      for(let i=6;i<width;i+=21) {
-        const x=left+((i+(time*.031*direction)%width+width)%width);
-        const y=surface+height*(.26+.49*(i%5)/4);
-        tide.lineStyle(.8,0x8fe4ed,.53).lineBetween(x,y,Math.max(left,Math.min(right,x+direction*6)),y);
-        tide.fillStyle(0xc4f6f0,.39).fillCircle(x,y-3,.66);
       }
     }
   };
@@ -202,7 +216,7 @@ export function addCrumbleArt(scene, ledge, width) {
   function board(size) {
     if(!boards.has(size)) {
       const image=makeCanvas(size,6);
-      timber(image.getContext('2d'),size,6);
+      grain(image.getContext('2d'),scene.textures.get('surface-materials').getSourceImage(),size,6);
       boards.set(size,image);
     }
     return boards.get(size);

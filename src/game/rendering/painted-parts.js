@@ -27,6 +27,11 @@ export function paintedSpriteTier(textures) {
   return tiers.get(textures);
 }
 
+export function backdropAsset(scene, folder, name) {
+  const { directory } = paintedSpriteTier(scene.textures);
+  return import.meta.env.BASE_URL + folder + '/' + directory + name + '.webp';
+}
+
 export function preloadPaintedSprites(scene) {
   const { directory } = paintedSpriteTier(scene.textures);
   for(const name of actKeys){

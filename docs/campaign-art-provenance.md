@@ -57,3 +57,14 @@ Saved game asset `public/worlds/thunder.webp`. Original generated file `exec-946
 ```
 Use case: stylized-concept. Asset type: full-bleed panoramic background plate for an original 2D side-view pixel art platform game. Scene: Thunder Fortress, an ancient immense copper and indigo mechanical fortress exterior, faraway ribbed towers and power pylons, deep cobalt storm clouds, small restrained cyan conduits. Style: refined 16-bit console pixel art, deliberate clusters and dithered shadow transitions, beautifully detailed environmental surfaces, coherent native pixel density, clear depth separation. Wide 3:2 landscape composition. Keep the bottom third low contrast, simple and atmospheric to leave room for the playable hero, enemies and platforms overlaid by the game. Include foreground-free distant scenery only. No characters, coins, HUD, text, logos, frames or gameplay ground surface. Daylight and color are appropriate to this world. Use a cool dark outline palette matching a charcoal ninja with a crimson scarf. No existing IP.
 ```
+
+## Painted valley and hazard materials
+
+The Verdant Hills repaint, alpine trees, liquid surfaces and hazard props are original ImageGen artwork. The valley master is 1536 × 1024. Its transparent 16-frame river overlay follows the painted banks. Mobile browsers load a 768 × 512 valley and smaller world plates. The local Windows edition loads the desktop plates.
+
+| Game asset | Source artwork | Use |
+| --- | --- | --- |
+| `prototype/verdant-valley.webp`, `prototype/verdant-river.webp` | `exec-f8e74c51-47d9-4fad-95a7-b2ad5754ea16.png` | Alpine valley and animated river reflection |
+| `prototype/verdant-trees.webp` | `exec-9668e38d-3594-4cd9-9937-549c66cfa1d3.png` | Three tree silhouettes for parallax and foreground trees |
+| `worlds/surface-materials.webp` | `exec-395a75c6-dab1-46fe-b009-c18b04ce365e.png` | Molten basalt, clear water, duckweed and wet timber |
+| `worlds/hazard-props.webp` | `exec-a9ff5925-df46-44c7-9de4-7b2626b524a4.png` | Falling ice, tidal banks, volcanic vents and nine flame poses |

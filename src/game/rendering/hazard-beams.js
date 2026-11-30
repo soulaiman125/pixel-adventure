@@ -19,6 +19,9 @@ function traceBeams(hazard, frame, draw) {
 
 function housing(g, x, y, color, energy, compact) {
   g.fillStyle(0x1f2538,.94).fillCircle(x,y,4.3);
+  g.fillStyle(0x464e5c,.98).fillRoundedRect(x-4.5,y-2.2,9,4.4,1);
+  g.lineStyle(.65,0xb0b4a9,.83).lineBetween(x-3.8,y-1.8,x-1.3,y-2.4);
+  g.fillStyle(0x101c2b,1).fillCircle(x,y,2.65);
   if(compact) {
     g.fillStyle(color,.35+energy*.6).fillCircle(x,y,1.35+energy);
     return;

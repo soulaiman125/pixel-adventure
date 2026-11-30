@@ -18,8 +18,9 @@ export function createWorldMap({ game, worlds, levels, progress, progressElement
     button.type = 'button';
     button.dataset.worldCard = start;
     const preview = document.createElement('canvas');
-    preview.width = 176;
-    preview.height = 88;
+    // A card can span the full phone dialog; keep painted detail on high-DPI displays.
+    preview.width = 640;
+    preview.height = 320;
     preview.className = 'world-art';
     preview.setAttribute('aria-hidden', 'true');
     const realm = REALMS.find(item => item.id === group[0].realm);
@@ -27,9 +28,9 @@ export function createWorldMap({ game, worlds, levels, progress, progressElement
     const texture = realm ? legendTexture(game.textures, realm) : game.textures.get(key);
     const source = texture.getSourceImage();
     const ctx = preview.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingQuality = 'high';
     const crop = Math.min(source.height, source.width / 2);
-    ctx.drawImage(source, 0, (source.height - crop) * .38, source.width, crop, 0, 0, 176, 88);
+    ctx.drawImage(source, 0, (source.height - crop) * .38, source.width, crop, 0, 0, preview.width, preview.height);
     const number = text('span', String(index + 1).padStart(2, '0'), 'world-index');
     const details = text('span', '', 'world-card-details');
     const progress = text('small', '', 'world-card-progress');
